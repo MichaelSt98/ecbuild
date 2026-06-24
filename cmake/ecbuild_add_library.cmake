@@ -45,6 +45,7 @@
 #                        [ CFLAGS <flag1> [<flag2> ...] ]
 #                        [ CXXFLAGS <flag1> [<flag2> ...] ]
 #                        [ FFLAGS <flag1> [<flag2> ...] ]
+#                        [ COMPILE_OPTIONS <option1> [<option2> ...] ]
 #                        [ LINKER_LANGUAGE <lang> ]
 #                        [ OUTPUT_NAME <name> ] )
 #
@@ -178,6 +179,10 @@
 #
 #   See usage note below.
 #
+# COMPILE_OPTIONS : optional
+#   list of compiler options to append to all target source files after any
+#   existing per-source compile flags managed by ecbuild
+#
 # LINKER_LANGUAGE : optional
 #   sets the LINKER_LANGUAGE property on the target
 #
@@ -215,7 +220,7 @@ function( ecbuild_add_library_impl )
                          TEMPLATES LIBS PRIVATE_LIBS PUBLIC_LIBS INCLUDES
                          PRIVATE_INCLUDES PUBLIC_INCLUDES DEPENDS PERSISTENT
                          DEFINITIONS PRIVATE_DEFINITIONS PUBLIC_DEFINITIONS
-                         INSTALL_HEADERS_LIST CFLAGS CXXFLAGS FFLAGS
+                         INSTALL_HEADERS_LIST CFLAGS CXXFLAGS FFLAGS COMPILE_OPTIONS
                          GENERATED CONDITION PROPERTIES )
 
   cmake_parse_arguments( _PAR "${options}" "${single_value_args}" "${multi_value_args}"  ${_FIRST_ARG} ${ARGN} )
@@ -449,6 +454,16 @@ function( ecbuild_add_library_impl )
 
     # Override compilation flags on a per source file basis
     ecbuild_target_flags( ${_PAR_TARGET} "${_PAR_CFLAGS}" "${_PAR_CXXFLAGS}" "${_PAR_FFLAGS}" )
+
+    # Append target-specific compile options after ecbuild's per-source flags.
+    if( DEFINED _PAR_COMPILE_OPTIONS )
+      string(REPLACE ";" " " _compile_options "${_PAR_COMPILE_OPTIONS}")
+      foreach( _src ${_PAR_SOURCES} )
+        get_property( _src_flags SOURCE ${_src} PROPERTY COMPILE_FLAGS )
+        set_source_files_properties( ${_src} PROPERTIES COMPILE_FLAGS "${_src_flags} ${_compile_options}" )
+        ecbuild_debug("ecbuild_add_library(${_PAR_TARGET}): appending compile options '${_compile_options}' to ${_src}")
+      endforeach()
+    endif()
 
     if( DEFINED _PAR_GENERATED )
       ecbuild_debug("ecbuild_add_library(${_PAR_TARGET}): mark as generated ${_PAR_GENERATED}")
